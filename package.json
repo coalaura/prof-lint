@@ -1,0 +1,56 @@
+{
+  "name": "prof-lint",
+  "displayName": "Profanity Linter",
+  "description": "Blazing fast, incremental profanity tracker for your codebase.",
+  "version": "1.0.0",
+  "author": "coalaura",
+  "publisher": "coalaura",
+  "license": "SEE LICENSE IN LICENSE",
+  "icon": "logo.png",
+  "galleryBanner": {
+    "color": "#F4F8FB",
+    "theme": "light"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/coalaura/prof-lint"
+  },
+  "keywords": [
+    "profanity",
+    "swear",
+    "linter",
+    "code-quality",
+    "fun",
+    "statusbar",
+    "productivity"
+  ],
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "prof-lint.reindex",
+        "title": "Profanity Linter: Force Reindex"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "package": "npm run build && vsce package",
+    "build": "node esbuild.config.js",
+    "watch": "node esbuild.config.js --watch"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.80.0",
+    "esbuild": "^0.20.0"
+  }
+}
