@@ -21,6 +21,8 @@ for (const word of words.exact) {
 
 const fileCounts = new Map();
 
+const ignorePattern = "**/{node_modules,.git,dist,out,build,coverage,venv,*.png,*.jpg,*.jpeg,*.gif,*.ico,*.svg,*.woff,*.woff2,*.ttf,*.eot,*.pdf,*.zip,*.tar,*.gz}/**";
+
 let totalSwears = 0,
 	isIndexing = false,
 	statusBarItem;
@@ -68,7 +70,19 @@ export function activate(context) {
 	context.subscriptions.push(
 		vscode.workspace.onDidDeleteFiles(e => {
 			for (const uri of e.files) {
-				updateFileCount(uri.toString(), 0);
+				removeUri(uri.toString());
+			}
+		}),
+		vscode.workspace.onDidCreateFiles(async e => {
+			for (const uri of e.files) {
+				await addUri(uri);
+			}
+		}),
+		vscode.workspace.onDidRenameFiles(async e => {
+			for (const { oldUri, newUri } of e.files) {
+				removeUri(oldUri.toString());
+
+				await addUri(newUri);
 			}
 		})
 	);
@@ -86,11 +100,10 @@ function countSwears(text) {
 
 		if (isLetter) {
 			if (start === -1) {
-				start = i; // Mark start of a word
+				start = i;
 			}
 		} else {
 			if (start !== -1) {
-				// End of a word, extract and check
 				const word = text.substring(start, i).toLowerCase();
 
 				if (swearSet.has(word)) {
@@ -102,7 +115,6 @@ function countSwears(text) {
 		}
 	}
 
-	// Check final word
 	if (start !== -1) {
 		const word = text.substring(start).toLowerCase();
 
@@ -160,12 +172,8 @@ async function indexWorkspace() {
 	totalSwears = 0;
 	updateStatusBar();
 
-	const files = await vscode.workspace.findFiles(
-		"**/*.*",
-		"**/{node_modules,.git,dist,out,build,coverage,venv,*.png,*.jpg,*.jpeg,*.gif,*.ico,*.svg,*.woff,*.woff2,*.ttf,*.eot,*.pdf,*.zip,*.tar,*.gz}/**"
-	);
+	const files = await vscode.workspace.findFiles("**/*.*", ignorePattern);
 
-	// Process in larger batches for speed
 	for (let i = 0; i < files.length; i += 500) {
 		const batch = files.slice(i, i + 500);
 
@@ -195,8 +203,49 @@ async function indexWorkspace() {
 	}
 
 	isIndexing = false;
-
 	updateStatusBar();
+}
+
+function removeUri(uriString) {
+	updateFileCount(uriString, 0);
+
+	const prefix = `${uriString}/`;
+
+	for (const uri of fileCounts.keys()) {
+		if (uri.startsWith(prefix)) {
+			updateFileCount(uri, 0);
+		}
+	}
+}
+
+async function addUri(uri) {
+	try {
+		const stat = await vscode.workspace.fs.stat(uri);
+
+		if (stat.type === vscode.FileType.Directory) {
+			const files = await vscode.workspace.findFiles(new vscode.RelativePattern(uri, "**/*.*"), ignorePattern);
+
+			for (const fileUri of files) {
+				await processFile(fileUri);
+			}
+		} else {
+			await processFile(uri);
+		}
+	} catch {}
+}
+
+async function processFile(uri) {
+	try {
+		const uint8Array = await vscode.workspace.fs.readFile(uri);
+
+		if (isBinary(uint8Array)) {
+			return;
+		}
+
+		const text = decoder.decode(uint8Array);
+
+		updateFileCount(uri.toString(), countSwears(text));
+	} catch {}
 }
 
 export function deactivate() {
